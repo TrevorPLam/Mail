@@ -3,13 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Email application API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: messages
+    description: Email message operations
+  - name: threads
+    description: Email thread operations
+  - name: labels
+    description: Label management
+  - name: contacts
+    description: Contact management
+  - name: drafts
+    description: Draft management
+  - name: stats
+    description: Mailbox statistics
 paths:
   /healthz:
     get:
@@ -24,6 +36,536 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /messages:
+    get:
+      operationId: listMessages
+      tags: [messages]
+      summary: List messages
+      parameters:
+        - name: folder
+          in: query
+          schema:
+            type: string
+            enum: [inbox, sent, trash, spam, starred, all]
+        - name: labelId
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: isRead
+          in: query
+          schema:
+            type: ["boolean", "null"]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageListResponse"
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      summary: Send a new message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageInput"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /messages/{id}:
+    get:
+      operationId: getMessage
+      tags: [messages]
+      summary: Get a single message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateMessage
+      tags: [messages]
+      summary: Update message (mark read, star, move folder)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageUpdate"
+      responses:
+        "200":
+          description: Updated message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      operationId: deleteMessage
+      tags: [messages]
+      summary: Delete message (move to trash or permanent delete)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /messages/{id}/reply:
+    post:
+      operationId: replyToMessage
+      tags: [messages]
+      summary: Reply to a message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplyInput"
+      responses:
+        "201":
+          description: Reply sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /messages/{id}/forward:
+    post:
+      operationId: forwardMessage
+      tags: [messages]
+      summary: Forward a message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForwardInput"
+      responses:
+        "201":
+          description: Message forwarded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /messages/{id}/labels:
+    post:
+      operationId: addLabelToMessage
+      tags: [messages]
+      summary: Add label to message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageLabelInput"
+      responses:
+        "200":
+          description: Label added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      operationId: removeLabelFromMessage
+      tags: [messages]
+      summary: Remove label from message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageLabelInput"
+      responses:
+        "200":
+          description: Label removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /threads:
+    get:
+      operationId: listThreads
+      tags: [threads]
+      summary: List email threads
+      parameters:
+        - name: folder
+          in: query
+          schema:
+            type: string
+            enum: [inbox, sent, trash, spam, starred, all]
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+      responses:
+        "200":
+          description: List of threads
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadListResponse"
+
+  /threads/{id}:
+    get:
+      operationId: getThread
+      tags: [threads]
+      summary: Get a thread with all messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Thread with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thread"
+
+  /labels:
+    get:
+      operationId: listLabels
+      tags: [labels]
+      summary: List all labels
+      responses:
+        "200":
+          description: List of labels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Label"
+    post:
+      operationId: createLabel
+      tags: [labels]
+      summary: Create a label
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelInput"
+      responses:
+        "201":
+          description: Created label
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+
+  /labels/{id}:
+    patch:
+      operationId: updateLabel
+      tags: [labels]
+      summary: Update a label
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelUpdate"
+      responses:
+        "200":
+          description: Updated label
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+    delete:
+      operationId: deleteLabel
+      tags: [labels]
+      summary: Delete a label
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /contacts:
+    get:
+      operationId: listContacts
+      tags: [contacts]
+      summary: List contacts
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: List of contacts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Contact"
+    post:
+      operationId: createContact
+      tags: [contacts]
+      summary: Create a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactInput"
+      responses:
+        "201":
+          description: Created contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+
+  /contacts/{id}:
+    get:
+      operationId: getContact
+      tags: [contacts]
+      summary: Get a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+    patch:
+      operationId: updateContact
+      tags: [contacts]
+      summary: Update a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactUpdate"
+      responses:
+        "200":
+          description: Updated contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+    delete:
+      operationId: deleteContact
+      tags: [contacts]
+      summary: Delete a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /drafts:
+    get:
+      operationId: listDrafts
+      tags: [drafts]
+      summary: List draft messages
+      responses:
+        "200":
+          description: List of drafts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Draft"
+    post:
+      operationId: createDraft
+      tags: [drafts]
+      summary: Create or auto-save a draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DraftInput"
+      responses:
+        "201":
+          description: Created draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draft"
+
+  /drafts/{id}:
+    patch:
+      operationId: updateDraft
+      tags: [drafts]
+      summary: Update a draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DraftUpdate"
+      responses:
+        "200":
+          description: Updated draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draft"
+    delete:
+      operationId: deleteDraft
+      tags: [drafts]
+      summary: Delete a draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /drafts/{id}/send:
+    post:
+      operationId: sendDraft
+      tags: [drafts]
+      summary: Send a draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sent message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /stats:
+    get:
+      operationId: getMailboxStats
+      tags: [stats]
+      summary: Get mailbox statistics (unread counts per folder)
+      responses:
+        "200":
+          description: Mailbox stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailboxStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +576,459 @@ components:
       required:
         - status
 
+    Message:
+      type: object
+      required:
+        - id
+        - threadId
+        - userId
+        - fromName
+        - fromEmail
+        - toAddresses
+        - subject
+        - body
+        - bodyText
+        - folder
+        - isRead
+        - isStarred
+        - sentAt
+        - createdAt
+      properties:
+        id:
+          type: integer
+        threadId:
+          type: integer
+        userId:
+          type: string
+        fromName:
+          type: string
+        fromEmail:
+          type: string
+        toAddresses:
+          type: array
+          items:
+            type: string
+        ccAddresses:
+          type: ["array", "null"]
+          items:
+            type: string
+        bccAddresses:
+          type: ["array", "null"]
+          items:
+            type: string
+        subject:
+          type: string
+        body:
+          type: string
+        bodyText:
+          type: string
+        folder:
+          type: string
+        isRead:
+          type: boolean
+        isStarred:
+          type: boolean
+        hasAttachment:
+          type: boolean
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Label"
+        sentAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    MessageInput:
+      type: object
+      required:
+        - toAddresses
+        - subject
+        - body
+      properties:
+        toAddresses:
+          type: array
+          items:
+            type: string
+        ccAddresses:
+          type: array
+          items:
+            type: string
+        bccAddresses:
+          type: array
+          items:
+            type: string
+        subject:
+          type: string
+        body:
+          type: string
+        threadId:
+          type: ["integer", "null"]
+
+    MessageUpdate:
+      type: object
+      properties:
+        isRead:
+          type: ["boolean", "null"]
+        isStarred:
+          type: ["boolean", "null"]
+        folder:
+          type: ["string", "null"]
+
+    ReplyInput:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+        toAddresses:
+          type: array
+          items:
+            type: string
+        ccAddresses:
+          type: array
+          items:
+            type: string
+        replyAll:
+          type: boolean
+
+    ForwardInput:
+      type: object
+      required:
+        - toAddresses
+        - body
+      properties:
+        toAddresses:
+          type: array
+          items:
+            type: string
+        body:
+          type: string
+
+    MessageLabelInput:
+      type: object
+      required:
+        - labelId
+      properties:
+        labelId:
+          type: integer
+
+    MessageListResponse:
+      type: object
+      required:
+        - messages
+        - total
+        - page
+        - limit
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    Thread:
+      type: object
+      required:
+        - id
+        - userId
+        - subject
+        - messages
+        - messageCount
+        - unreadCount
+        - isStarred
+        - latestAt
+        - createdAt
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        subject:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+        messageCount:
+          type: integer
+        unreadCount:
+          type: integer
+        isStarred:
+          type: boolean
+        latestAt:
+          type: string
+        createdAt:
+          type: string
+
+    ThreadSummary:
+      type: object
+      required:
+        - id
+        - userId
+        - subject
+        - messageCount
+        - unreadCount
+        - isStarred
+        - latestMessage
+        - latestAt
+        - createdAt
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        subject:
+          type: string
+        messageCount:
+          type: integer
+        unreadCount:
+          type: integer
+        isStarred:
+          type: boolean
+        latestMessage:
+          $ref: "#/components/schemas/Message"
+        latestAt:
+          type: string
+        createdAt:
+          type: string
+
+    ThreadListResponse:
+      type: object
+      required:
+        - threads
+        - total
+        - page
+        - limit
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadSummary"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    Label:
+      type: object
+      required:
+        - id
+        - userId
+        - name
+        - color
+        - createdAt
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+        messageCount:
+          type: integer
+        createdAt:
+          type: string
+
+    LabelInput:
+      type: object
+      required:
+        - name
+        - color
+      properties:
+        name:
+          type: string
+        color:
+          type: string
+
+    LabelUpdate:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+
+    Contact:
+      type: object
+      required:
+        - id
+        - userId
+        - name
+        - email
+        - createdAt
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        company:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ContactInput:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        company:
+          type: string
+        notes:
+          type: string
+        avatarUrl:
+          type: string
+
+    ContactUpdate:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        company:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+
+    Draft:
+      type: object
+      required:
+        - id
+        - userId
+        - subject
+        - body
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        toAddresses:
+          type: array
+          items:
+            type: string
+        ccAddresses:
+          type: array
+          items:
+            type: string
+        bccAddresses:
+          type: array
+          items:
+            type: string
+        subject:
+          type: string
+        body:
+          type: string
+        inReplyToId:
+          type: ["integer", "null"]
+        threadId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    DraftInput:
+      type: object
+      properties:
+        toAddresses:
+          type: array
+          items:
+            type: string
+        ccAddresses:
+          type: array
+          items:
+            type: string
+        bccAddresses:
+          type: array
+          items:
+            type: string
+        subject:
+          type: string
+        body:
+          type: string
+        inReplyToId:
+          type: ["integer", "null"]
+        threadId:
+          type: ["integer", "null"]
+
+    DraftUpdate:
+      type: object
+      properties:
+        toAddresses:
+          type: array
+          items:
+            type: string
+        ccAddresses:
+          type: array
+          items:
+            type: string
+        bccAddresses:
+          type: array
+          items:
+            type: string
+        subject:
+          type: ["string", "null"]
+        body:
+          type: ["string", "null"]
+
+    MailboxStats:
+      type: object
+      required:
+        - inboxUnread
+        - inboxTotal
+        - sentTotal
+        - draftTotal
+        - spamUnread
+        - starredTotal
+        - trashTotal
+      properties:
+        inboxUnread:
+          type: integer
+        inboxTotal:
+          type: integer
+        sentTotal:
+          type: integer
+        draftTotal:
+          type: integer
+        spamUnread:
+          type: integer
+        starredTotal:
+          type: integer
+        trashTotal:
+          type: integer
